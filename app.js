@@ -60,11 +60,13 @@ const themes = [
 ];
 function applyTheme(c){const [,a,b]=themes.find(([r])=>r.test(c||''))??[null,'#d3cbc0','#f6f3ef'];detail.style.setProperty('--sw-bg',a);detail.style.setProperty('--sw-light',b)}
 let packshotKey;
+const clipFile=clip=>typeof clip==='string'?clip:clip?.file;
+const clipLabel=clip=>typeof clip==='string'?'Défilé 360°':clip?.label??'Présentation vidéo';
 function syncMedia(v){
  const img=$('#detail-image'), key=selected.id+'|'+(v.color||''), clip=clips[key], exactPhoto=v.image||photo(selected,v.color)||(!v.color&&selected.image);
  const source=exactPhoto?image(exactPhoto,720):null;
  img.alt=selected.title+(v.color?' · '+v.color:'');
- if(activeClip!==clip||!clip)$('#media-note').textContent=clip?'Défilé 360°':source?'Photo produit':'Photo non disponible';
+ if(activeClip!==clip||!clip)$('#media-note').textContent=clip?clipLabel(clip):source?'Photo produit':'Photo non disponible';
  if(packshotKey!==source){
   packshotKey=source;img.hidden=true;img.removeAttribute('src');img.onerror=null;
   if(source)isolatePackshot(source).then(cutout=>{if(packshotKey!==source||!detail.open)return;img.src=cutout;img.hidden=false}).catch(()=>{
@@ -73,15 +75,15 @@ function syncMedia(v){
   });
  }
  if(activeClip!==clip){film.pause();film.hidden=true;detail.classList.remove('has-film');filmToggle.hidden=true;$('#still-toggle').hidden=!clip;$('#still-toggle').textContent='Voir la photo';film.removeAttribute('src');film.load();activeClip=clip;
-  if(clip){film.src='./assets/'+clip;film.preload='metadata';filmToggle.hidden=false;filmToggle.dataset.state='play';filmToggle.setAttribute('aria-label','Lire le défilé du produit');if(!reduced.matches)film.play().catch(()=>{})}
+  if(clip){film.src='./assets/'+clipFile(clip);film.preload='metadata';filmToggle.hidden=false;filmToggle.dataset.state='play';filmToggle.setAttribute('aria-label','Lire le défilé du produit');if(!reduced.matches)film.play().catch(()=>{})}
  }
 }
-film.addEventListener('playing',()=>{if(!detail.open||!activeClip)return;film.hidden=false;$('#still-toggle').textContent='Voir la photo';detail.classList.add('has-film');$('#media-note').textContent='Défilé 360°';filmToggle.dataset.state='pause';filmToggle.setAttribute('aria-label','Mettre le défilé du produit en pause')});
+film.addEventListener('playing',()=>{if(!detail.open||!activeClip)return;film.hidden=false;$('#still-toggle').textContent='Voir la photo';detail.classList.add('has-film');$('#media-note').textContent=clipLabel(activeClip);filmToggle.dataset.state='pause';filmToggle.setAttribute('aria-label','Mettre le défilé du produit en pause')});
 film.addEventListener('pause',()=>{filmToggle.dataset.state='play';filmToggle.setAttribute('aria-label','Lire le défilé du produit')});
 film.addEventListener('error',()=>{film.hidden=true;detail.classList.remove('has-film');filmToggle.hidden=true;$('#still-toggle').hidden=true;$('#media-note').textContent=$('#detail-image').hidden?'Photo non disponible':'Photo produit'});
 filmToggle.addEventListener('click',()=>film.paused?film.play().catch(()=>{}):film.pause());
 $('#still-toggle').addEventListener('click',()=>{if(!activeClip)return;const b=$('#still-toggle');
- if(!film.hidden){film.pause();film.hidden=true;filmToggle.hidden=true;detail.classList.remove('has-film');$('#media-note').textContent=$('#detail-image').hidden?'Photo non disponible':'Photo produit';b.textContent='Voir le 360°'}
+ if(!film.hidden){film.pause();film.hidden=true;filmToggle.hidden=true;detail.classList.remove('has-film');$('#media-note').textContent=$('#detail-image').hidden?'Photo non disponible':'Photo produit';b.textContent=typeof activeClip==='string'?'Voir le 360°':'Voir la vidéo'}
  else{filmToggle.hidden=false;film.play().then(()=>{b.textContent='Voir la photo'}).catch(()=>{})}
 });
 function updateColors(c,dir=0){
