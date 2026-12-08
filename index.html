@@ -2,8 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>370base — Les essentiels</title>
-<meta name="description" content="Les essentiels 370base : femme, homme et enfant.">
+<title>370base — Défilé 01</title>
+<meta name="description" content="Défilé interactif 370base : femme, homme et enfant.">
 <meta name="theme-color" content="#ffffff"><meta name="robots" content="noindex">
 <link rel="icon" href="./assets/icon.svg"><link rel="stylesheet" href="./style.css">
 <link rel="preload" as="image" href="./assets/lineup.webp"><script type="module" src="./app.js"></script>
@@ -15,33 +15,45 @@
 <nav aria-label="Navigation principale"><a href="#collection">Collection</a><button type="button" id="favorites">Favoris <span id="favorite-count">0</span></button></nav>
 </header>
 <main id="main">
-<section class="hero" aria-labelledby="heading">
-<p class="kicker">Collection 01</p>
-<h1 id="heading">LES ESSENTIELS.</h1>
-<p class="kicker"><span id="hero-count">27</span> pièces</p>
-<div class="lineup" aria-label="Voir les silhouettes">
-<button class="look" type="button" data-look="Femme"><span class="portrait woman" aria-hidden="true"></span><span class="look-label">Femme</span></button>
-<button class="look" type="button" data-look="Homme"><span class="portrait man" aria-hidden="true"></span><span class="look-label">Homme</span></button>
-<button class="look" type="button" data-look="Enfant"><span class="portrait kid" aria-hidden="true"></span><span class="look-label">Enfant</span></button>
+<section class="hero" aria-label="Défilé interactif">
+<h1 class="sr-only">370base</h1>
+<div class="studio-meta"><span>Défilé 01</span><span><span id="hero-count">27</span> pièces</span></div>
+<div class="lineup" aria-label="Choisir un mannequin">
+<video id="runway-video" muted playsinline loop preload="none" hidden aria-hidden="true"></video>
+<button class="look" type="button" data-look="Femme"><span class="portrait woman" aria-hidden="true"></span><span class="look-label">Femme <span aria-hidden="true">↗</span></span></button>
+<button class="look" type="button" data-look="Homme"><span class="portrait man" aria-hidden="true"></span><span class="look-label">Homme <span aria-hidden="true">↗</span></span></button>
+<button class="look" type="button" data-look="Enfant"><span class="portrait kid" aria-hidden="true"></span><span class="look-label">Enfant <span aria-hidden="true">↗</span></span></button>
 </div>
-<a class="button" href="#collection" id="discover">Voir la collection <span aria-hidden="true">↓</span></a>
+<div class="studio-actions"><button class="video-toggle" id="video-toggle" type="button" hidden>Pause</button><a class="button" href="#collection" id="discover">Voir la collection <span aria-hidden="true">↓</span></a></div>
 </section>
 <section class="collection" id="collection" aria-labelledby="collection-title">
 <div class="collection-head"><h2 id="collection-title">Collection</h2><span id="result-count" aria-live="polite"></span></div>
 <div class="filters" aria-label="Filtrer la collection">
 <button data-filter="Tous" type="button" aria-pressed="true">Tout</button><button data-filter="Femme" type="button" aria-pressed="false">Femme</button><button data-filter="Homme" type="button" aria-pressed="false">Homme</button><button data-filter="Enfant" type="button" aria-pressed="false">Enfant</button>
 </div>
+<div class="tools"><label class="sr-only" for="find">Rechercher un produit</label><input id="find" type="search" placeholder="Rechercher une pièce"></div>
 <div class="products" id="products"></div>
 </section>
 </main>
 <footer><span class="wordmark">370BASE</span><span>Concept de design · Sans paiement</span></footer>
+<dialog id="fitting" aria-labelledby="fitting-title">
+<form method="dialog"><button class="close" type="submit" aria-label="Fermer le défilé">×</button></form>
+<div class="fitting-grid">
+<div class="fitting-stage"><div id="fitting-model" class="portrait" role="img"></div></div>
+<div class="fitting-copy">
+<p class="kicker">Défilé 01</p><h2 id="fitting-title"></h2>
+<div id="outfit-picks" class="outfit-picks" role="group" aria-label="Choisir une tenue"></div>
+<div id="look-products" class="look-products"></div>
+<button id="fitting-catalog" type="button" class="button">Voir toutes les pièces <span aria-hidden="true">↓</span></button>
+</div></div>
+</dialog>
 <dialog id="detail" aria-labelledby="detail-title">
 <form method="dialog"><button class="close" type="submit" aria-label="Fermer">×</button></form>
 <div class="detail-grid">
 <img id="detail-image" alt="" width="600" height="600">
 <div class="detail-copy">
 <h2 id="detail-title"></h2><p id="detail-price"></p>
-<label for="color">Couleur</label><select id="color"></select>
+<p id="color-label">Couleur : <strong id="color-name"></strong></p><div class="swatches detail-swatches" id="color-options" role="group" aria-labelledby="color-label"></div>
 <label for="size">Taille</label><select id="size"></select>
 <p id="availability" aria-live="polite"></p>
 <button type="button" class="button" id="save">Ajouter aux favoris</button>
