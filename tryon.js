@@ -33,14 +33,14 @@ export async function mountTryOn({products,getSelection}){
  opts(p,skus.map(x=>[x.id,x.title]));
  function busy(on,label){
   pending=on;form.setAttribute('aria-busy',String(on));
-  for(const field of [p,c,file,confirm,$('#tryon-generate'),movie,photo])field.disabled=on;
+  for(const field of [p,c,file,confirm,$('#tryon-generate'),movie,photo])field.disabled=on||(field===movie&&(!caps?.video||!preview))||(!caps?.photo&&[file,confirm,$('#tryon-generate')].includes(field));
   if(label)message(label)
  }
  function resetMedia(){
   if(imageURL)URL.revokeObjectURL(imageURL);if(videoURL)URL.revokeObjectURL(videoURL);
   imageURL=videoURL=undefined;raw=preview=redo=videoBlob=undefined;
-  still.hidden=film.hidden=movie.hidden=photo.hidden=true;film.pause();film.removeAttribute('src');film.load();still.removeAttribute('src');
-  tag.textContent='Vestiaire · 01';movie.textContent='Voir mon défilé';message('');
+  still.hidden=film.hidden=photo.hidden=true;movie.hidden=false;movie.disabled=true;film.pause();film.removeAttribute('src');film.load();still.removeAttribute('src');
+  tag.textContent='Vestiaire · 01';movie.textContent=caps?.video?'Générer ma vidéo':'Générer ma vidéo (bientôt disponible)';message(caps?.photo?'':'Essayage photo temporairement indisponible. Réessayez plus tard.');
  }
  function packshot(){
   const row=items.get(p.value),variant=row?.variants.find(x=>x.color===c.value&&x.image);
@@ -60,8 +60,10 @@ export async function mountTryOn({products,getSelection}){
   if(items.has(selection?.id))p.value=selection.id;
   showOptions(selection?.color);
   dlg.showModal();document.body.classList.add('tryon-open');$('#tryon-heading').focus({preventScroll:true});
+  movie.hidden=false;movie.disabled=true;movie.textContent='Générer ma vidéo (bientôt disponible)';
+  if(!caps?.photo){file.disabled=true;confirm.disabled=true;$('#tryon-generate').disabled=true;message('Essayage photo temporairement indisponible. Réessayez plus tard.');}
  }
- function syncButton(){btnPiece.hidden=!caps?.photo||!items.has(getSelection()?.id)}
+ function syncButton(){btnPiece.hidden=!items.has(getSelection()?.id)}
  btnRun.onclick=()=>open();btnPiece.onclick=()=>open(getSelection());
  new MutationObserver(syncButton).observe($('#detail-title'),{childList:true});
  p.onchange=()=>{resetMedia();showOptions()};
@@ -74,7 +76,7 @@ export async function mountTryOn({products,getSelection}){
   if(id)void eraseMedia(id)
  });
  function presentPhoto(){
-  film.pause();film.hidden=true;still.hidden=false;pack.hidden=true;photo.hidden=true;movie.hidden=!caps.video;tag.textContent='Votre essayage';movie.textContent=videoBlob?'Revoir mon défilé':'Voir mon défilé';
+  film.pause();film.hidden=true;still.hidden=false;pack.hidden=true;photo.hidden=true;movie.hidden=false;movie.disabled=!caps.video;tag.textContent='Votre essayage';movie.textContent=caps.video?(videoBlob?'Revoir mon défilé':'Générer ma vidéo'):'Générer ma vidéo (bientôt disponible)';
  }
  function presentFilm(){
   pack.hidden=still.hidden=true;film.hidden=false;photo.hidden=false;movie.hidden=true;tag.textContent='Votre défilé';
@@ -93,7 +95,7 @@ export async function mountTryOn({products,getSelection}){
   return {media,ticket:result.headers.get('x-tryon-preview')};
  }
  form.onsubmit=async e=>{
-  e.preventDefault();if(pending||!form.reportValidity())return;
+  e.preventDefault();if(!caps?.photo||pending||!form.reportValidity())return;
   resetMedia();packshot();const task=active=new AbortController();busy(true,'Vérification et détourage de la photo…');
   try{
    raw=await makePortrait(file.files[0],task.signal);task.signal.throwIfAborted();busy(true,'Création de votre essayage…');
@@ -105,7 +107,7 @@ export async function mountTryOn({products,getSelection}){
  };
  photo.onclick=()=>{presentPhoto();message('')};
  movie.onclick=async()=>{
-  if(pending||!preview||!redo)return;
+  if(!caps?.video||pending||!preview||!redo)return;
   if(videoBlob){presentFilm();message('');return}
   const task=active=new AbortController();busy(true,'Création de votre défilé…');
   try{
@@ -120,5 +122,5 @@ export async function mountTryOn({products,getSelection}){
   active?.abort();resetMedia();form.reset()
  });
  caps=await fetch(route,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(6000)}).then(r=>r.ok?r.json():null).catch(()=>null);
- btnRun.hidden=!caps?.photo;syncButton();
+ btnRun.hidden=false;syncButton();
 }
