@@ -19,3 +19,4 @@
 .tryon-status{font-size:14px;min-height:1.35em}
 .tryon-form[aria-busy=true] .button{cursor:progress;opacity:.65}
 @media(max-width:720px){.tryon-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:13px 15px 28px}.tryon-layout>.shop-head{grid-column:1;position:sticky;top:0;background:#f8f6f2}.tryon-stage{min-height:clamp(260px,83vw,400px)}.tryon-type{font-size:clamp(25px,9vw,54px);inset-block-start:5%}.tryon-media{inset:16% 5% 7%}.tryon-form{justify-self:stretch}}
+.tryon-toast{position:fixed;z-index:10;inset:auto 16px 16px auto;max-width:min(390px,calc(100vw - 32px));padding:12px 15px;background:#111;color:#fff;font-size:14px;line-height:1.35}

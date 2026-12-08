@@ -1,4 +1,4 @@
-import {createCipheriv,createDecipheriv,createHash,randomBytes,timingSafeEqual} from 'node:crypto';
+import {createCipheriv,createDecipheriv,createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {catalog} from '../catalog.js';
@@ -22,10 +22,19 @@ const key=secret?createHash('sha256').update(secret).digest():null;
 const sku=new Map(catalog.filter(x=>Object.hasOwn(tryOnPieces,x.id)).map(x=>[x.id,x]));
 const cookieName='__Host-370-tryon';
 const privacyCache=new Map();
+const erasureCache=new Map();
+const flowPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+function sessionId(sid,flow){
+ if(typeof flow!=='string'||!flowPattern.test(flow))throw problem(400,'Session d’essayage invalide.');
+ return createHmac('sha256',key).update(sid).update(':').update(flow).digest('hex').slice(0,48);
+}
+function assertOrigin(req){
+ if(req.headers.origin!==originHost||req.headers['sec-fetch-site']==='cross-site')throw problem(403,'Origine de la demande invalide.');
+}
 const framingErrors=new Set(['Choisissez une photo où vous êtes seul, debout et bien éclairé.','La tête et les deux pieds doivent être entièrement visibles.','Prenez une photo debout, bien de face et suffisamment proche.','Choisissez une photo nette, cadrée en plein pied.','Détourage indisponible. Essayez avec un fond plus simple.','Reculez légèrement pour que toute la silhouette entre dans le cadre.']);
 const headers={Authorization:'Bearer '+token};
 const windowMs=15*60_000,buckets=new Map();
-const prompt='Photorealistic retail fitting film. Same fully dressed adult, same outfit, face, size, stitching, cuffs, hem and exact fabric color throughout. Locked portrait camera, full figure with space above the head and below both shoes. Small natural step toward camera, then one continuous natural clockwise full 360 degree turn, showing the right profile, full square back, left profile, then front. No jump cuts, no mirrored or reversed movement, no camera move, no cropping, no text. Soft neutral white studio light. Silent.';
+const prompt='Photorealistic retail fitting film. Same fully dressed adult, same outfit, face, size, stitching, cuffs, hem and exact fabric color throughout. Locked portrait camera, full figure with space above the head and below both shoes. Small natural step toward camera, then one continuous natural clockwise full 360 degree turn, showing the right profile, full square back, left profile, then stops at front and holds still until the end. Exactly one turn; never start a second turn. No jump cuts, no mirrored or reversed movement, no camera move, no cropping, no text. Soft neutral white studio light. Silent.';
 class Failure extends Error{constructor(status,message){super(message);this.status=status}}
 const problem=(status,message)=>new Failure(status,message);
 const privateHeaders={'Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'same-origin'};
@@ -81,10 +90,42 @@ async function verifyPrivate(base){
  privacyCache.set(base,Date.now()+60_000);
 }
 function jsonCall(url,obj,auth=headers){return http(url,{method:'POST',headers:{...auth,'content-type':'application/json'},body:JSON.stringify(obj)})}
-async function upload(base,bytes,kind){
- const body=new FormData(),ext=kind==='image/jpeg'?'jpg':kind.split('/')[1];body.append('files',new Blob([bytes],{type:kind}),'image.'+ext);
+async function erasureCapable(base){
+ await verifyPrivate(base);
+ const cached=erasureCache.get(base);if(cached&&cached>Date.now())return;
+ const r=await http(base+'/370-private-session',{headers,signal:AbortSignal.timeout(6000)});
+ if((await r.json()).erasure!=='session-v1')throw problem(503,'Le traitement privé n’est pas disponible.');
+ erasureCache.set(base,Date.now()+60_000)
+}
+async function providerSession(base,method,session){
+ const r=await http(base+'/370-private-session/'+method,{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({session}),signal:AbortSignal.timeout(7500)});
+ return r.json()
+}
+async function assertOpen(base,session){
+ if((await providerSession(base,'status',session)).closed!==false)throw problem(410,'Cet essayage a été fermé.');
+}
+async function erase(req,res,sid){
+ assertOrigin(req);
+ const chunks=[];let total=0;for await(const chunk of req){total+=chunk.byteLength;if(total>1000)throw problem(400,'Session invalide.');chunks.push(chunk)}
+ let flow;try{flow=JSON.parse(Buffer.concat(chunks).toString('utf8')).flow}catch{}
+ const session=sessionId(sid,flow);
+ const targets=[...new Set(Object.values(vendors).filter(vendorOk))];
+ if(!targets.length)throw problem(503,'La suppression n’a pas pu être confirmée.');
+ const results=await Promise.allSettled(targets.map(async base=>{
+  await erasureCapable(base);
+  const result=await providerSession(base,'erase',session);
+  if(result.closed!==true||!Number.isSafeInteger(result.removed)||result.removed<0)throw problem(503,'Effacement non confirmé.');
+  return result.removed;
+ }));
+ if(results.some(x=>x.status!=='fulfilled'))throw problem(503,'La suppression n’a pas pu être confirmée.');
+ return json(res,200,{erased:true,...(testOnly?{filesRemoved:results.reduce((n,r)=>n+r.value,0)}:{})})
+}
+async function upload(base,bytes,kind,session,role){
+ const body=new FormData(),ext=kind==='image/jpeg'?'jpg':kind.split('/')[1];
+ const filename='370-'+session+'-'+role+'-'+randomBytes(6).toString('hex')+'.'+ext;
+ body.append('files',new Blob([bytes],{type:kind}),filename);
  const result=await (await http(base+'/gradio_api/upload',{method:'POST',headers,body,signal:AbortSignal.timeout(23_000)})).json();
- if(!Array.isArray(result)||!/^\/[^\r\n]{2,700}$/.test(result[0]||''))throw problem(502,'Le traitement de la photo n’a pas démarré.');
+ if(!Array.isArray(result)||!/^\/[^\r\n]{2,700}$/.test(result[0]||'')||!result[0].endsWith('/'+filename))throw problem(502,'Le traitement de la photo n’a pas démarré.');
  return {path:result[0],meta:{_type:'gradio.FileData'}};
 }
 function providerFile(base,descriptor){
@@ -93,11 +134,12 @@ function providerFile(base,descriptor){
  return url
 }
 async function start(req,res,sid){
- if(req.headers.origin!==originHost||req.headers['sec-fetch-site']==='cross-site')throw problem(403,'Origine de la demande invalide.');
+ assertOrigin(req);
  if(!permitted('photo',true))throw problem(503,'L’essayage n’est pas encore ouvert.');
  if(!req.headers['content-type']?.startsWith('multipart/form-data;'))throw problem(415,'Sélectionnez une photo.');
  if(Number(req.headers['content-length'])>maxPhoto+18_000)throw problem(413,'La photo est trop volumineuse.');
  const fd=await inbound(req),mode=fd.get('mode'),piece=fd.get('piece'),color=fd.get('coloris');
+ const session=sessionId(sid,fd.get('flow'));
  if(!['photo','video'].includes(mode)||!permitted(mode,true))throw problem(503,'La vidéo gratuite n’est pas disponible. Votre aperçu reste visible.');
  const fixed=sku.get(piece)?.variants.find(v=>v.color===color&&v.image);
  if(!fixed||fd.get('accord')!=='1')throw problem(400,'Choisissez une pièce de la bêta et confirmez votre accord.');
@@ -108,21 +150,25 @@ async function start(req,res,sid){
  if(!type)throw problem(415,'Choisissez une photo JPEG, PNG ou WebP.');
  if(mode==='video'){
   const approved=open(fd.get('ticket'),sid,'preview');
-  if(approved.piece!==piece||approved.color!==color||!same(approved.sha,checksum(data)))throw problem(400,'Validez d’abord l’aperçu de cette pièce.');
+  if(approved.session!==session||approved.piece!==piece||approved.color!==color||!same(approved.sha,checksum(data)))throw problem(400,'Validez d’abord l’aperçu de cette pièce.');
  }
  const ip=String(req.headers['x-real-ip']||req.socket?.remoteAddress||sid).split(',')[0];gate(ip);
- const base=vendors[mode];await verifyPrivate(base);const person=await upload(base,data,type);let expected;
+ const base=vendors[mode];await erasureCapable(base);await assertOpen(base,session);const person=await upload(base,data,type,session,'person');let expected;
  if(mode==='photo'){
   const url=new URL(fixed.image);if(url.protocol!=='https:'||url.hostname!=='cdn.shopify.com')throw problem(502,'Photo catalogue non disponible.');
   url.searchParams.set('width','780');
   const garment=await sizeLimited(await http(url,{signal:AbortSignal.timeout(12_000)}),maxPhoto),garmentType=magic(garment);
   if(!garmentType)throw problem(502,'Photo catalogue non disponible.');
-  const product=await upload(base,garment,garmentType);
-  expected=await jsonCall(base+'/gradio_api/call/try_on',{data:[person,product,tryOnPieces[piece],'flat-lay',30,1.5,42,true]});
- }else expected=await jsonCall(base+'/gradio_api/call/generate_video',{data:[person,prompt,8,false,42,true,896,512]});
+  const product=await upload(base,garment,garmentType,session,'product');
+  await assertOpen(base,session);
+  expected=await jsonCall(base+'/gradio_api/call/try_on',{data:[person,product,tryOnPieces[piece],'flat-lay',30,1.5,42,true,session]});
+ }else{
+  await assertOpen(base,session);
+  expected=await jsonCall(base+'/gradio_api/call/generate_video',{data:[person,prompt,8,false,42,true,896,512,session]});
+ }
  const {event_id}=await expected.json();
  if(!/^[a-zA-Z\d_-]{12,90}$/.test(event_id||''))throw problem(502,'La génération n’a pas démarré.');
- json(res,202,{job:signed({scope:'job',sid,mode,event_id,piece,color})});
+ json(res,202,{job:signed({scope:'job',sid,session,mode,event_id,piece,color})});
 }
 async function providerEvent(url){
  const r=await http(url,{headers,signal:AbortSignal.timeout(105_000)}),reader=r.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -140,18 +186,20 @@ async function providerEvent(url){
  throw problem(502,'Le moteur n’a pas renvoyé de résultat.');
 }
 async function finish(res,job,sid){
- const {mode,event_id,piece,color}=open(job,sid,'job');const base=vendors[mode];
+ const {mode,event_id,piece,color,session}=open(job,sid,'job');const base=vendors[mode];
  if(!permitted(mode,true))throw problem(503,'Le moteur n’est pas disponible.');
- await verifyPrivate(base);
+ await erasureCapable(base);await assertOpen(base,session);
  const result=await providerEvent(base+'/gradio_api/call/'+(mode==='photo'?'try_on':'generate_video')+'/'+event_id);
+ await assertOpen(base,session);
  const file=result?.[0];
  if(!file&&mode==='photo'&&framingErrors.has(result?.[1]))throw problem(422,result[1]);
  const download=providerFile(base,mode==='video'?file?.video??file:file);
+ if(!decodeURIComponent(download.pathname).split('/').at(-1).startsWith('370-'+session+'-result-'))throw problem(502,'Média hors session.');
  const media=await http(download,{headers,signal:AbortSignal.timeout(18_000)});
  if(mode==='photo'){
   const bytes=await sizeLimited(media,maxPhoto),type=magic(bytes);
   if(!type)throw problem(502,'Le moteur n’a pas renvoyé une image.');
-  res.writeHead(200,{...privateHeaders,'Content-Type':type,'X-Tryon-Preview':signed({scope:'preview',sid,sha:checksum(bytes),piece,color})});res.end(bytes);return
+  res.writeHead(200,{...privateHeaders,'Content-Type':type,'X-Tryon-Preview':signed({scope:'preview',sid,session,sha:checksum(bytes),piece,color})});res.end(bytes);return
  }
  const length=Number(media.headers.get('content-length'));
  if(!media.headers.get('content-type')?.toLowerCase().startsWith('video/mp4')||!Number.isFinite(length)||length<=500||length>maxMedia)throw problem(502,'Le moteur n’a pas renvoyé une vidéo lisible.');
@@ -168,6 +216,7 @@ export default async function handler(req,res){
   }
   if(!enabled&&!testOnly)return json(res,503,{message:'L’essayage n’est pas encore ouvert.'});
   if(!sid)return json(res,403,{message:'Actualisez la page pour ouvrir votre session.'});
+  if(req.method==='POST'&&u.searchParams.get('action')==='close')return await erase(req,res,sid);
   if(req.method==='POST')return await start(req,res,sid);
   if(req.method==='GET'&&job)return await finish(res,job,sid);
   return json(res,405,{message:'Action non disponible.'})

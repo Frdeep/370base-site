@@ -9,8 +9,26 @@ export async function mountTryOn({products,getSelection}){
  const stageTitle=$('#tryon-type'),tag=$('#tryon-stage-tag'),pack=$('#tryon-packshot'),still=$('#tryon-result'),film=$('#tryon-film'),movie=$('#tryon-animate'),photo=$('#tryon-still'),status=$('#tryon-status');
  const skus=products.filter(row=>Object.hasOwn(tryOnPieces,row.id)),items=new Map(skus.map(row=>[row.id,row]));
  if(!skus.length)return;
- let active, raw, preview, redo, videoBlob, imageURL, videoURL, pending=false, backdropVersion=0, caps;
+ let flow, uploaded=false, active, raw, preview, redo, videoBlob, imageURL, videoURL, pending=false, backdropVersion=0, caps;
+ const pendingErasure=new Set(),toast=$('#tryon-toast');
+ let toastTimer;
  function message(value){status.textContent=value}
+ function notify(value){
+  clearTimeout(toastTimer);toast.textContent=value;toast.hidden=false;
+  toastTimer=setTimeout(()=>{toast.hidden=true;toast.textContent=''},4400)
+ }
+ async function eraseMedia(id,{silent=false}={}){
+  if(!id)return;
+  pendingErasure.add(id);
+  try{
+   const r=await fetch(route+'?action=close',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({flow:id}),credentials:'same-origin',cache:'no-store',keepalive:true});
+   const result=await r.json();
+   if(!r.ok||result.erased!==true)throw Error();
+   pendingErasure.delete(id);
+   if(!silent&&!dlg.open)notify('Essai fermé. Vos images ont été supprimées.');
+  }catch{if(!silent&&!dlg.open)notify('Essai fermé. Suppression serveur non confirmée ; nettoyage automatique prévu.')}
+ }
+ window.addEventListener('online',()=>{for(const id of pendingErasure)void eraseMedia(id,{silent:true})});
  function opts(select,options){select.replaceChildren(...options.map(([id,text])=>new Option(text,id)))}
  opts(p,skus.map(x=>[x.id,x.title]));
  function busy(on,label){
@@ -38,7 +56,7 @@ export async function mountTryOn({products,getSelection}){
  }
  function open(selection){
   if(pending||dlg.open)return;
-  resetMedia();form.reset();
+  resetMedia();form.reset();flow=crypto.randomUUID();uploaded=false;
   if(items.has(selection?.id))p.value=selection.id;
   showOptions(selection?.color);
   dlg.showModal();document.body.classList.add('tryon-open');$('#tryon-heading').focus({preventScroll:true});
@@ -49,7 +67,12 @@ export async function mountTryOn({products,getSelection}){
  p.onchange=()=>{resetMedia();showOptions()};
  c.onchange=()=>{resetMedia();packshot()};
  file.onchange=confirm.onchange=()=>{resetMedia();packshot()};
- dlg.addEventListener('close',()=>{active?.abort();active=null;resetMedia();backdropVersion++;form.reset();busy(false);document.body.classList.remove('tryon-open');syncButton()});
+ dlg.addEventListener('close',()=>{
+  const id=uploaded?flow:null;
+  active?.abort();active=null;flow=null;uploaded=false;resetMedia();backdropVersion++;form.reset();busy(false);
+  document.body.classList.remove('tryon-open');syncButton();
+  if(id)void eraseMedia(id)
+ });
  function presentPhoto(){
   film.pause();film.hidden=true;still.hidden=false;pack.hidden=true;photo.hidden=true;movie.hidden=!caps.video;tag.textContent='Votre essayage';movie.textContent=videoBlob?'Revoir mon défilé':'Voir mon défilé';
  }
@@ -58,7 +81,7 @@ export async function mountTryOn({products,getSelection}){
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)film.play().catch(()=>{});
  }
  async function generate(kind,blob,ticket){
-  const data=new FormData();data.append('photo',blob,'portrait.jpg');data.append('mode',kind);data.append('piece',p.value);data.append('coloris',c.value);data.append('accord','1');if(ticket)data.append('ticket',ticket);
+  const usedFlow=flow;uploaded=true;const data=new FormData();data.append('flow',usedFlow);data.append('photo',blob,'portrait.jpg');data.append('mode',kind);data.append('piece',p.value);data.append('coloris',c.value);data.append('accord','1');if(ticket)data.append('ticket',ticket);
   const started=await fetch(route,{method:'POST',body:data,credentials:'same-origin',cache:'no-store',signal:active.signal});
   if(!started.ok){const e=await started.json().catch(()=>({}));throw Error(e.message||'La génération est indisponible pour le moment.')}
   const {job}=await started.json();
@@ -91,7 +114,11 @@ export async function mountTryOn({products,getSelection}){
   }catch(e){if(!task.signal.aborted){presentPhoto();message(e.message||'Le défilé est indisponible. Votre photo reste visible.')}}
   finally{if(active===task){active=null;busy(false)}}
  };
- window.addEventListener('pagehide',()=>{active?.abort();resetMedia()});
+ window.addEventListener('pagehide',()=>{
+  if(uploaded&&flow)void eraseMedia(flow,{silent:true});
+  for(const id of pendingErasure)void eraseMedia(id,{silent:true});
+  active?.abort();resetMedia();form.reset()
+ });
  caps=await fetch(route,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(6000)}).then(r=>r.ok?r.json():null).catch(()=>null);
  btnRun.hidden=!caps?.photo;syncButton();
 }
