@@ -1,5 +1,5 @@
 const black = 'Noir';
-export const media = {video: 'runway-adults.mp4'};
+export const media = {video: 'runway-lineup.mp4'};
 export const looks = {
  Femme: [
   {asset:'lineup.webp',position:0, items:[['hoodie-zipp-femme',black],['jogging-coupe-droite-femme',black]]},

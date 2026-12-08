@@ -46,11 +46,10 @@ dialog{max-width:min(760px,calc(100vw - 24px));width:100%;max-height:calc(100svh
 @media(prefers-reduced-motion:reduce){.fitting-stage .portrait{animation:none}}
 .look .portrait{transition:transform .28s cubic-bezier(.15,.7,.25,1),opacity .24s}
 .outfit-picks::before{content:'Tenue';display:flex;align-items:center;margin-right:3px;font-size:13px;font-weight:700}
-/* Le clip ne couvre que les deux silhouettes adultes. */
-#runway-video{width:66.6667%;margin:0;pointer-events:none}
-.lineup.is-playing .look[data-look="Enfant"] .portrait{opacity:1}
+#runway-video{width:100%;margin:0;pointer-events:none;visibility:hidden}
+.lineup.is-playing #runway-video{visibility:visible}
 @media (pointer:coarse){.card-swatches .swatch{min-width:44px;min-height:44px}}
 .lineup{width:min(100%,84vh,885px);column-gap:0}
 .look .portrait{width:100%}
-#runway-video{inset:0 auto auto 0;height:auto;aspect-ratio:1;mix-blend-mode:multiply}
+#runway-video{inset:0 auto auto 0;height:auto;aspect-ratio:3/2;mix-blend-mode:multiply}
 .look-label svg{vertical-align:-1px;margin-left:3px}
