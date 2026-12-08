@@ -50,3 +50,7 @@ dialog{max-width:min(760px,calc(100vw - 24px));width:100%;max-height:calc(100svh
 #runway-video{width:66.6667%;margin:0;pointer-events:none}
 .lineup.is-playing .look[data-look="Enfant"] .portrait{opacity:1}
 @media (pointer:coarse){.card-swatches .swatch{min-width:44px;min-height:44px}}
+.lineup{width:min(100%,84vh,885px);column-gap:0}
+.look .portrait{width:100%}
+#runway-video{inset:0 auto auto 0;height:auto;aspect-ratio:1;mix-blend-mode:multiply}
+.look-label svg{vertical-align:-1px;margin-left:3px}
