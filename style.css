@@ -53,3 +53,20 @@ dialog{max-width:min(760px,calc(100vw - 24px));width:100%;max-height:calc(100svh
 .look .portrait{width:100%}
 #runway-video{inset:0 auto auto 0;height:auto;aspect-ratio:3/2;mix-blend-mode:multiply}
 .look-label svg{vertical-align:-1px;margin-left:3px}
+
+.video-toggle{width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center}
+.video-toggle .play-icon,.video-toggle[data-state=play] .pause-icon{display:none}
+.video-toggle[data-state=play] .play-icon{display:initial}
+.look{touch-action:pan-y}.preview-lens{position:absolute;inset:0 0 58px;overflow:hidden;background:#fff;pointer-events:none;display:none}
+.preview-lens .portrait{width:100%;margin:0;transform:scale(1.48);transform-origin:50% 35%;opacity:1!important;transition:none}
+.look.is-preview{z-index:3;box-shadow:0 0 0 1px #111}.look.is-preview .preview-lens{display:block}
+#fitting-render{display:block;width:100%;height:100%;object-fit:contain;opacity:0}
+#fitting-model.is-painted #fitting-render{opacity:1}
+.fitting-controls{display:grid;gap:12px}.fitting-controls section{display:grid;gap:6px;min-width:0}
+.fitting-controls label{font-weight:700;font-size:14px}.fitting-controls select{width:100%;max-width:100%;min-height:44px;padding:6px;background:#fff;border:1px solid #111}
+.fitting-controls .swatch{width:42px;height:44px}.fitting-controls .swatch[aria-pressed=true]{border:2px solid #111;outline:1px solid #111;outline-offset:1px}
+.fitting-note{font-size:13px;color:#111}
+@media(min-width:541px){.fitting-stage{position:sticky;top:0;align-self:start}}
+@media(max-width:540px){.preview-lens{bottom:38px}.fitting-stage .portrait{width:min(43%,20svh,148px)}.fitting-controls .swatch{width:44px}}
+.fitting-piece-name{font-weight:700;font-size:14px}
+@media(max-width:540px){#fitting>form{position:sticky;top:0;height:0;z-index:3}.fitting-stage{position:sticky;top:0;z-index:2}}

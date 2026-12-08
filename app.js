@@ -1,5 +1,6 @@
 import {catalog} from './catalog.js';
 import {looks,media} from './looks.js';
+import {painted} from './fitting.js';
 const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const money=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(Number(n));
@@ -63,20 +64,60 @@ function updateVariant(){const vars=variants(selected,currentColor);const v=vars
 function saveText(){const on=saved.has(selected.id);$('#save').textContent=on?'Retirer des favoris':'Ajouter aux favoris';$('#save').setAttribute('aria-pressed',String(on))}
 function open(p,b,c){selected=p;opener=b;$('#detail-title').textContent=p.title;const cs=colors(p);$('#color-options').replaceChildren(...cs.map(x=>swatch(p,x,false,()=>updateColors(x))));$('#size').replaceChildren();updateColors(cs.includes(c)?c:cs[0]??null);saveText();detail.showModal()}
 function choose(s,scroll){active=s;$('#find').value='';draw();if(scroll)$('#collection').scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'})}
-function outfitView(){
- const group=looks[activeModel];const look=group[outfit];
- const model=$('#fitting-model');model.style.backgroundImage=`url("./assets/${look.asset}")`;model.style.backgroundPosition=`${look.position}% center`;model.setAttribute('aria-label',`Mannequin ${activeModel.toLowerCase()}, tenue ${outfit+1} : illustration`);
- $('#outfit-picks').replaceChildren(...group.map((_,i)=>{const b=btn('',String(i+1).padStart(2,'0'));b.setAttribute('aria-label','Tenue '+(i+1));b.setAttribute('aria-pressed',String(i===outfit));b.addEventListener('click',()=>{outfit=i;outfitView();$('#outfit-picks').children[i].focus()});return b}));
- $('#look-products').replaceChildren(...look.items.map(([id,c])=>{
-  const p=byId.get(id);const b=btn('look-product');const im=make('img');im.alt='';setImage(im,photo(p,c),160);const copy=make('div');copy.append(make('strong','',p.title),make('small','',c));b.append(im,copy,make('span','',label({variants:variants(p,c)})));b.addEventListener('click',()=>open(p,b,c));return b
+let worn=[], paintCount=0;
+function outfitView(focus){
+ const group=looks[activeModel];const look=group[outfit];const ticket=++paintCount;
+ const model=$('#fitting-model');model.classList.remove('is-painted');model.style.backgroundImage=`url("./assets/${look.asset}")`;model.style.backgroundPosition=`${look.position}% center`;model.setAttribute('aria-label',`Mannequin ${activeModel.toLowerCase()} : ${worn.join(', ')}`);
+ painted($('#fitting-render'),activeModel,outfit,look,worn.slice(),()=>ticket===paintCount).then(()=>{if(ticket===paintCount)model.classList.add('is-painted')}).catch(()=>{});
+ $('#outfit-picks').replaceChildren(...group.map((_,i)=>{const b=btn('',String(i+1).padStart(2,'0'));b.setAttribute('aria-label','Tenue '+(i+1));b.setAttribute('aria-pressed',String(i===outfit));b.addEventListener('click',()=>pickLook(i,'#outfit-picks button[aria-pressed=true]',true));return b}));
+ $('#fitting-controls').replaceChildren(...look.items.map(([id],i)=>{
+  const p=byId.get(id), section=make('section'), tag=make('label','',i?'Bas':'Haut'), select=make('select'), groupName='fitting-piece-'+i;
+  tag.htmlFor=select.id=groupName;
+  for(const pid of new Set(group.map(l=>l.items[i][0]))){const o=make('option','',byId.get(pid).title);o.value=pid;select.append(o)}
+  select.value=id;select.addEventListener('change',()=>pickLook(group.findIndex(l=>l.items[i][0]===select.value),'#'+groupName,false));
+  const color=make('p','','Couleur : '+worn[i]);color.id='worn-color-'+i;
+  const chips=make('div','swatches');chips.id='worn-swatches-'+i;chips.setAttribute('role','group');chips.setAttribute('aria-labelledby',color.id);
+  for(const c of colors(p))chips.append(swatch(p,c,worn[i]===c,()=>{worn[i]=c;outfitView('#'+chips.id+' [aria-pressed=true]')}));
+  if(select.options.length>1){section.append(tag,select)}else{section.append(make('p','fitting-piece-name',tag.textContent+' : '+p.title))}
+  section.append(color,chips);return section
  }));
+ $('#look-products').replaceChildren(...look.items.map(([id],i)=>{
+  const c=worn[i],p=byId.get(id);const b=btn('look-product');const im=make('img');im.alt='';setImage(im,photo(p,c),160);const copy=make('div');copy.append(make('strong','',p.title),make('small','',c));b.append(im,copy,make('span','',label({variants:variants(p,c)})));b.addEventListener('click',()=>open(p,b,c));return b
+ }));
+ if(focus)$(focus)?.focus({preventScroll:true})
 }
+function pickLook(i,focus,reset){
+ if(i<0)return;
+ const old=looks[activeModel][outfit];outfit=i;worn=looks[activeModel][i].items.map(([id,c],n)=>!reset&&id===old.items[n][0]?worn[n]:c);outfitView(focus)
+}
+let preview, timer, touch, skipClick, skipTimer;
+const stopTimer=()=>{clearTimeout(timer);timer=undefined};
+function clearPreview(){stopTimer();preview?.classList.remove('is-preview');preview=null}
+function showPreview(b){clearPreview();preview=b;b.classList.add('is-preview')}
+for(const b of $$('.look')){
+ const lens=make('span','preview-lens');lens.setAttribute('aria-hidden','true');lens.append(b.querySelector('.portrait').cloneNode());b.append(lens);
+ b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){clearPreview();timer=setTimeout(()=>showPreview(b),550)}});
+ b.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')clearPreview()});
+ b.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'&&e.pointerType!=='pen')return;clearTimeout(skipTimer);skipClick=null;
+  if(preview===b){stopTimer();return}
+  clearPreview();touch={x:e.clientX,y:e.clientY,id:e.pointerId};
+  timer=setTimeout(()=>{showPreview(b);skipClick=b},500)
+ });
+ b.addEventListener('pointermove',e=>{if(touch?.id===e.pointerId&&Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>12){stopTimer();touch=null}});
+ b.addEventListener('pointerup',()=>{stopTimer();touch=null;if(skipClick)skipTimer=setTimeout(()=>{skipClick=null},350)});
+ b.addEventListener('pointercancel',()=>{clearPreview();touch=null;skipClick=null});
+ b.addEventListener('contextmenu',e=>{if(touch||preview===b)e.preventDefault()});
+ b.addEventListener('click',()=>{if(skipClick===b){skipClick=null;return}clearPreview();openFitting(b)});
+}
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.look'))clearPreview()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')clearPreview()});
 let manuallyPaused=false;
+function showPlay(playing){pause.dataset.state=playing?'pause':'play';pause.setAttribute('aria-label',playing?'Mettre le défilé en pause':'Lire le défilé')}
 function playScene(byRequest=false){if(!media.video||(!byRequest&&reduced.matches)||manuallyPaused||fitting.open)return;video.play().catch(()=>{video.hidden=true;pause.hidden=true})}
-if(media.video){video.src='./assets/'+media.video;video.hidden=false;pause.hidden=false;video.addEventListener('playing',()=>{$('.lineup').classList.add('is-playing');pause.textContent='Pause'});video.addEventListener('pause',()=>{$('.lineup').classList.remove('is-playing');pause.textContent='Lire'});video.addEventListener('error',()=>{video.hidden=true;pause.hidden=true;$('.lineup').classList.remove('is-playing')});pause.addEventListener('click',()=>{manuallyPaused=!video.paused;if(manuallyPaused)video.pause();else playScene(true)});reduced.addEventListener('change',()=>reduced.matches?video.pause():playScene());if(reduced.matches)pause.textContent='Lire';else playScene()}
-function openFitting(b){activeModel=b.dataset.look;fitOpener=b;outfit=0;video.pause();$('#fitting-title').textContent=activeModel;outfitView();fitting.showModal()}
+if(media.video){video.src='./assets/'+media.video;video.hidden=false;pause.hidden=false;video.addEventListener('playing',()=>{$('.lineup').classList.add('is-playing');showPlay(true)});video.addEventListener('pause',()=>{$('.lineup').classList.remove('is-playing');showPlay(false)});video.addEventListener('error',()=>{video.hidden=true;pause.hidden=true;$('.lineup').classList.remove('is-playing')});pause.addEventListener('click',()=>{manuallyPaused=!video.paused;if(manuallyPaused)video.pause();else playScene(true)});reduced.addEventListener('change',()=>reduced.matches?video.pause():playScene());if(reduced.matches)showPlay(false);else playScene()}
+function openFitting(b){activeModel=b.dataset.look;fitOpener=b;outfit=0;worn=looks[activeModel][0].items.map(([,c])=>c);video.pause();$('#fitting-title').textContent=activeModel;outfitView();fitting.showModal()}
 $$('.filters button').forEach(b=>b.addEventListener('click',()=>choose(b.dataset.filter,false)));
-$$('.look').forEach(b=>b.addEventListener('click',()=>openFitting(b)));
+
 $('#fitting-catalog').addEventListener('click',()=>{fitting.close();choose(activeModel,true);$('#find').focus({preventScroll:true})});
 fitting.addEventListener('close',()=>{playScene();if(document.activeElement!==$('#find'))fitOpener?.focus({preventScroll:true})});
 $('#find').addEventListener('input',draw);

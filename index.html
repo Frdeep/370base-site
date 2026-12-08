@@ -24,7 +24,7 @@
 <button class="look" type="button" data-look="Homme"><span class="portrait man" aria-hidden="true"></span><span class="look-label">Homme <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8M6 4h6v6"/></svg></span></button>
 <button class="look" type="button" data-look="Enfant"><span class="portrait kid" aria-hidden="true"></span><span class="look-label">Enfant <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8M6 4h6v6"/></svg></span></button>
 </div>
-<div class="studio-actions"><button class="video-toggle" id="video-toggle" type="button" hidden>Pause</button><a class="button" href="#collection" id="discover">Voir la collection <span aria-hidden="true">↓</span></a></div>
+<div class="studio-actions"><button class="video-toggle" id="video-toggle" type="button" hidden aria-label="Mettre le défilé en pause"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path class="pause-icon" d="M8 5h3v14H8zm5 0h3v14h-3z" fill="currentColor"/><path class="play-icon" d="M8 4l12 8-12 8z" fill="currentColor"/></svg></button><a class="button" href="#collection" id="discover">Voir la collection <span aria-hidden="true">↓</span></a></div>
 </section>
 <section class="collection" id="collection" aria-labelledby="collection-title">
 <div class="collection-head"><h2 id="collection-title">Collection</h2><span id="result-count" aria-live="polite"></span></div>
@@ -39,11 +39,11 @@
 <dialog id="fitting" aria-labelledby="fitting-title">
 <form method="dialog"><button class="close" type="submit" aria-label="Fermer le défilé">×</button></form>
 <div class="fitting-grid">
-<div class="fitting-stage"><div id="fitting-model" class="portrait" role="img"></div></div>
+<div class="fitting-stage"><div id="fitting-model" class="portrait" role="img"><canvas id="fitting-render" aria-hidden="true"></canvas></div></div>
 <div class="fitting-copy">
 <p class="kicker">Défilé 01</p><h2 id="fitting-title"></h2>
 <div id="outfit-picks" class="outfit-picks" role="group" aria-label="Choisir une tenue"></div>
-<div id="look-products" class="look-products"></div>
+<div id="fitting-controls" class="fitting-controls"></div><p class="fitting-note">Aperçu de la couleur portée. La photo produit fait référence.</p><div id="look-products" class="look-products"></div>
 <button id="fitting-catalog" type="button" class="button">Voir toutes les pièces <span aria-hidden="true">↓</span></button>
 </div></div>
 </dialog>
