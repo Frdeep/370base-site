@@ -1,6 +1,7 @@
 import {catalog} from './catalog.js';
 import {looks,media} from './looks.js';
 import {clips} from './clips.js';
+import {mountTryOn} from './tryon.js';
 import {isolatePackshot} from './packshots.js';
 const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -176,3 +177,8 @@ $('#size').addEventListener('change',()=>updateVariant());
 $('#save').addEventListener('click',()=>{if(saved.has(selected.id))saved.delete(selected.id);else saved.add(selected.id);try{localStorage.setItem('370base-catalog-favorites',JSON.stringify([...saved]))}catch{}saveText();$('#favorite-count').textContent=saved.size});
 detail.addEventListener('close',()=>{closedAt=performance.now();film.pause();film.hidden=true;detail.classList.remove('has-film');film.removeAttribute('src');film.load();activeClip=undefined;packshotKey=undefined;stopTimer();if(active==='Favoris'&&!saved.has(selected.id)){draw();$('#favorites').focus()}else opener?.focus({preventScroll:true})});
 $('#hero-count').textContent=catalog.length;draw();
+
+mountTryOn({
+ products:catalog,
+ getSelection:()=>selected?{id:selected.id,color:currentColor}:null
+}).catch(()=>{});

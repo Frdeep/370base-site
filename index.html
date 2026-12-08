@@ -6,7 +6,7 @@
 <meta name="description" content="Défilé interactif 370base : femme, homme et enfant.">
 <meta name="theme-color" content="#ffffff"><meta name="robots" content="noindex">
 <link rel="icon" href="./assets/icon.svg"><link rel="stylesheet" href="./style.css">
-<link rel="preload" as="image" href="./assets/lineup.webp"><script type="module" src="./app.js"></script>
+<link rel="preload" as="image" href="./assets/lineup.webp"><script type="module" src="./app.js"></script><link rel="stylesheet" href="./tryon.css">
 </head>
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
@@ -24,7 +24,7 @@
 <button class="look" type="button" data-look="Homme"><span class="portrait man" aria-hidden="true"></span><span class="look-label">Homme <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8M6 4h6v6"/></svg></span></button>
 <button class="look" type="button" data-look="Enfant"><span class="portrait kid" aria-hidden="true"></span><span class="look-label">Enfant <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8M6 4h6v6"/></svg></span></button>
 </div>
-<div class="studio-actions"><button class="video-toggle" id="video-toggle" type="button" hidden aria-label="Mettre le défilé en pause"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path class="pause-icon" d="M8 5h3v14H8zm5 0h3v14h-3z" fill="currentColor"/><path class="play-icon" d="M8 4l12 8-12 8z" fill="currentColor"/></svg></button><a class="button" href="#collection" id="discover">Voir la collection <span aria-hidden="true">↓</span></a></div>
+<div class="studio-actions"><button class="video-toggle" id="video-toggle" type="button" hidden aria-label="Mettre le défilé en pause"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path class="pause-icon" d="M8 5h3v14H8zm5 0h3v14h-3z" fill="currentColor"/><path class="play-icon" d="M8 4l12 8-12 8z" fill="currentColor"/></svg></button><a class="button" href="#collection" id="discover">Voir la collection <span aria-hidden="true">↓</span></a><button type="button" class="button tryon-link" id="tryon-runway" hidden>Essayer sur moi</button></div>
 </section>
 <section class="collection" id="collection" aria-labelledby="collection-title">
 <div class="collection-head"><h2 id="collection-title">Collection</h2><span id="result-count" aria-live="polite"></span></div>
@@ -59,10 +59,36 @@
    <div class="shop-rail"><button type="button" id="color-prev" aria-label="Coloris précédent">‹</button><div class="swatches detail-swatches" id="color-options" role="group" aria-labelledby="color-label"></div><button type="button" id="color-next" aria-label="Coloris suivant">›</button></div>
    <label id="size-label" for="size">Taille <select id="size"></select></label>
    <p id="availability" aria-live="polite"></p>
+   <button type="button" class="button tryon-link" id="tryon-piece" hidden>Essayer sur moi</button>
    <button type="button" class="button" id="add-bag">Ajouter au panier</button>
    <button type="button" id="save">Ajouter aux favoris</button>
    <p id="bag-status" aria-live="polite"></p>
   </section>
+ </div>
+</dialog>
+<dialog id="tryon" aria-labelledby="tryon-heading" class="shop-view">
+ <div class="tryon-layout">
+  <header class="shop-head"><span class="wordmark">370BASE</span><p class="kicker">Essayage · Bêta</p><form method="dialog"><button class="shop-close" aria-label="Fermer l’essayage">×</button></form></header>
+  <div class="tryon-stage">
+   <p class="tryon-type" id="tryon-type" aria-hidden="true"></p>
+   <div class="tryon-media">
+    <img id="tryon-packshot" alt="" hidden><img id="tryon-result" alt="Votre aperçu d’essayage" hidden>
+    <video id="tryon-film" playsinline muted loop controls controlslist="nodownload noplaybackrate" disablepictureinpicture aria-label="Votre vidéo d’essayage" hidden></video>
+   </div>
+   <span class="kicker tryon-stage-tag" id="tryon-stage-tag">Vestiaire · 01</span>
+  </div>
+  <form class="tryon-form" id="tryon-form">
+   <h2 id="tryon-heading" tabindex="-1">Essayer sur moi</h2>
+   <label>Pièce <select id="tryon-product"></select></label>
+   <label>Coloris <select id="tryon-color"></select></label>
+   <label class="tryon-upload">Votre photo <input type="file" id="tryon-file" accept="image/jpeg,image/png,image/webp" required></label>
+   <p>Seul, habillé, de face et de la tête aux pieds. Le fond est retiré automatiquement.</p>
+   <label class="tryon-consent"><input type="checkbox" id="tryon-consent" required><span>J’ai 18 ans ou plus et j’autorise le traitement de ma propre photo pour cet essayage. Le résultat n’est pas publié.</span></label>
+   <button class="button" type="submit" id="tryon-generate">Créer mon essayage</button>
+   <button class="button" type="button" id="tryon-animate" hidden>Voir mon défilé</button>
+   <button class="tryon-text-action" type="button" id="tryon-still" hidden>Revoir la photo</button>
+   <p class="tryon-status" id="tryon-status" role="status" aria-live="polite"></p>
+  </form>
  </div>
 </dialog>
 <dialog id="bag-dialog" aria-labelledby="bag-title">
