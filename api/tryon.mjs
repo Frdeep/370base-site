@@ -16,8 +16,10 @@ const infrastructure=process.env.TRYON_ZERO_GPU_ONLY==='1'&&Boolean(token&&secre
 const enabled=infrastructure&&process.env.TRYON_PRIVACY_VERIFIED==='1';
 const fixtureHash=process.env.TRYON_SYNTHETIC_SHA;
 const testOnly=infrastructure&&!enabled&&/^[a-f0-9]{64}$/.test(fixtureHash||'');
-const allowed=Object.freeze({photo:enabled&&vendorOk(vendors.photo),video:enabled&&process.env.TRYON_VIDEO_APPROVED==='1'&&vendorOk(vendors.video)});
-const permitted=(mode,tested)=>allowed[mode]||(tested&&testOnly&&vendorOk(vendors[mode]));
+// A disabled video backend must neither receive data nor take part in photo-only erasure.
+const videoConfigured=process.env.TRYON_VIDEO_APPROVED==='1'&&vendorOk(vendors.video);
+const allowed=Object.freeze({photo:enabled&&vendorOk(vendors.photo),video:enabled&&videoConfigured});
+const permitted=(mode,tested)=>allowed[mode]||(tested&&testOnly&&(mode==='photo'?vendorOk(vendors.photo):mode==='video'&&videoConfigured));
 const key=secret?createHash('sha256').update(secret).digest():null;
 const sku=new Map(catalog.filter(x=>Object.hasOwn(tryOnPieces,x.id)).map(x=>[x.id,x]));
 const cookieName='__Host-370-tryon';
@@ -77,7 +79,8 @@ async function http(url,options={}){
  let response;
  try{response=await fetch(url,{...options,redirect:'error',signal:options.signal||AbortSignal.timeout(105_000)})}
  catch{throw problem(503,'Le moteur gratuit ne répond pas. Réessayez plus tard.')}
- if(response.status===429||response.status===503)throw problem(429,'Le quota gratuit ou la file d’attente est saturé. Votre aperçu reste disponible.');
+ if(response.status===429)throw problem(429,'Le moteur limite les demandes. Réessayez plus tard.');
+ if(response.status===503)throw problem(503,'Le moteur ne répond pas pour le moment. Réessayez plus tard.');
  if(!response.ok)throw problem(502,'Le moteur n’a pas pu terminer cet essai.');
  return response
 }
@@ -109,7 +112,7 @@ async function erase(req,res,sid){
  const chunks=[];let total=0;for await(const chunk of req){total+=chunk.byteLength;if(total>1000)throw problem(400,'Session invalide.');chunks.push(chunk)}
  let flow;try{flow=JSON.parse(Buffer.concat(chunks).toString('utf8')).flow}catch{}
  const session=sessionId(sid,flow);
- const targets=[...new Set(Object.values(vendors).filter(vendorOk))];
+ const targets=[...new Set([vendors.photo,...(videoConfigured?[vendors.video]:[])].filter(vendorOk))];
  if(!targets.length)throw problem(503,'La suppression n’a pas pu être confirmée.');
  const results=await Promise.allSettled(targets.map(async base=>{
   await erasureCapable(base);
@@ -170,6 +173,12 @@ async function start(req,res,sid){
  if(!/^[a-zA-Z\d_-]{12,90}$/.test(event_id||''))throw problem(502,'La génération n’a pas démarré.');
  json(res,202,{job:signed({scope:'job',sid,session,mode,event_id,piece,color})});
 }
+function providerFailure(payload){
+ let data;try{data=typeof payload==='string'?JSON.parse(payload):payload}catch{}
+ const reason=typeof data==='string'?data:(typeof data?.error==='string'?data.error:null);
+ if(reason&&/(?:zerogpu|gpu).{0,80}(?:quota|limit)|(?:quota|limit).{0,80}(?:zerogpu|gpu)/i.test(reason))return problem(429,'Le quota GPU gratuit est épuisé. Réessayez plus tard.');
+ return problem(502,'Le moteur a interrompu la génération sans préciser la cause.');
+}
 async function providerEvent(url){
  const r=await http(url,{headers,signal:AbortSignal.timeout(105_000)}),reader=r.body.pipeThrough(new TextDecoderStream()).getReader();
  let buf='',kind='';
@@ -178,7 +187,7 @@ async function providerEvent(url){
    let i;while((i=buf.indexOf('\n'))!==-1){
     const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
     if(line.startsWith('event:'))kind=line.slice(6).trim();
-    if(line.startsWith('data:')&&kind==='error')throw problem(429,'Aucun créneau gratuit disponible. Réessayez plus tard.');
+    if(line.startsWith('data:')&&kind==='error')throw providerFailure(line.slice(5));
     if(line.startsWith('data:')&&kind==='complete'){let value;try{value=JSON.parse(line.slice(5))}catch{};return value}
    }
   }
@@ -192,7 +201,10 @@ async function finish(res,job,sid){
  const result=await providerEvent(base+'/gradio_api/call/'+(mode==='photo'?'try_on':'generate_video')+'/'+event_id);
  await assertOpen(base,session);
  const file=result?.[0];
- if(!file&&mode==='photo'&&framingErrors.has(result?.[1]))throw problem(422,result[1]);
+ if(!file&&mode==='photo'){
+  if(framingErrors.has(result?.[1]))throw problem(422,result[1]);
+  if(typeof result?.[1]==='string'&&result[1])throw providerFailure({error:result[1]});
+ }
  const download=providerFile(base,mode==='video'?file?.video??file:file);
  if(!decodeURIComponent(download.pathname).split('/').at(-1).startsWith('370-'+session+'-result-'))throw problem(502,'Média hors session.');
  const media=await http(download,{headers,signal:AbortSignal.timeout(18_000)});
